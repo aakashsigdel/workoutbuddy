@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { workouts, type Workout } from "@/lib/workouts";
+import { workouts, type WorkoutType, type Workout } from "@/lib/workouts";
 
 type Log = {
   id: string;
@@ -17,18 +17,18 @@ type ExerciseGroup = Record<string, Log[]>;
 type ExerciseData = Record<string, { weight: number; reps: number }[]>;
 
 export default function Page() {
-  const [type, setType] = useState<"A" | "B">("A");
+  const [type, setType] = useState<WorkoutType>("A");
 
   const [last, setLast] = useState<ExerciseGroup>({});
   const [current, setCurrent] = useState<ExerciseData>({});
 
   function getSuggested(ex: Workout, logs: Log[]) {
-    if (!logs?.length) return 20;
+    if (!logs?.length) {
+      return 20;
+    }
 
     const lastWeight = logs[0].weight;
-
     const success = logs.every((l) => l.reps >= ex.targetReps);
-
     return success ? lastWeight + ex.increment : lastWeight;
   }
 
@@ -36,17 +36,9 @@ export default function Page() {
     const data: Record<string, { weight: number; reps: number }[]> = {};
 
     workouts[type].forEach((ex) => {
-      const weight = getSuggested(
-        ex,
-
-        grouped[ex.name],
-      );
-
-      data[ex.name] = Array.from({
-        length: ex.sets,
-      }).map(() => ({
+      const weight = getSuggested(ex, grouped[ex.name]);
+      data[ex.name] = Array.from({ length: ex.sets }).map(() => ({
         weight,
-
         reps: ex.targetReps,
       }));
     });
@@ -77,7 +69,6 @@ export default function Page() {
     });
 
     setLast(grouped);
-
     prefill(grouped);
   }
 

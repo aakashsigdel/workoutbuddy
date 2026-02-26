@@ -1,10 +1,11 @@
+export type WorkoutType = "A" | "B";
 export type Workout = {
   name: string;
   sets: number;
   targetReps: number;
   increment: number;
 };
-export const workouts: Record<"A" | "B", Workout[]> = {
+export const workouts: Record<WorkoutType, Workout[]> = {
   A: [
     {
       name: "Barbell Squat",
