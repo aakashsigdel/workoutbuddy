@@ -1,65 +1,194 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { workouts, type Workout } from "@/lib/workouts";
+
+type Log = {
+  id: string;
+  workout: string;
+  exercise: string;
+  set_number: number;
+  reps: number;
+  weight: number;
+};
+
+type ExerciseGroup = Record<string, Log[]>;
+type ExerciseData = Record<string, { weight: number; reps: number }[]>;
+
+export default function Page() {
+  const [type, setType] = useState<"A" | "B">("A");
+
+  const [last, setLast] = useState<ExerciseGroup>({});
+  const [current, setCurrent] = useState<ExerciseData>({});
+
+  function getSuggested(ex: Workout, logs: Log[]) {
+    if (!logs?.length) return 20;
+
+    const lastWeight = logs[0].weight;
+
+    const success = logs.every((l) => l.reps >= ex.targetReps);
+
+    return success ? lastWeight + ex.increment : lastWeight;
+  }
+
+  function prefill(grouped: ExerciseGroup) {
+    const data: Record<string, { weight: number; reps: number }[]> = {};
+
+    workouts[type].forEach((ex) => {
+      const weight = getSuggested(
+        ex,
+
+        grouped[ex.name],
+      );
+
+      data[ex.name] = Array.from({
+        length: ex.sets,
+      }).map(() => ({
+        weight,
+
+        reps: ex.targetReps,
+      }));
+    });
+
+    setCurrent(data);
+  }
+
+  async function load() {
+    const exercises = workouts[type].map((e) => e.name);
+
+    const { data } = await supabase
+      .from("logs")
+      .select("*")
+      .eq("workout", type)
+      .in("exercise", exercises)
+      .order("created_at", { ascending: false });
+
+    const grouped: ExerciseGroup = {};
+
+    data?.forEach((log) => {
+      if (!grouped[log.exercise]) {
+        grouped[log.exercise] = [];
+      }
+
+      if (grouped[log.exercise].length < 10) {
+        grouped[log.exercise].push(log);
+      }
+    });
+
+    setLast(grouped);
+
+    prefill(grouped);
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [type]);
+
+  function update(
+    ex: string,
+    i: number,
+    field: "weight" | "reps",
+    value: number,
+  ) {
+    const copy = { ...current };
+    copy[ex][i][field] = value;
+    setCurrent(copy);
+  }
+
+  async function save() {
+    const inserts: Omit<Log, "id">[] = [];
+    Object.entries(current).forEach(([exercise, sets]) => {
+      sets.forEach((set, i) => {
+        inserts.push({
+          workout: type,
+          exercise,
+          set_number: i + 1,
+          weight: set.weight,
+          reps: set.reps,
+        });
+      });
+    });
+
+    await supabase.from("logs").insert(inserts);
+
+    alert("saved");
+    load();
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="p-4 max-w-md mx-auto">
+      <div className="flex gap-2 mb-4">
+        <button
+          onClick={() => setType("A")}
+          className={`flex-1 p-3 text-white
+
+${type == "A" ? "bg-black" : "bg-gray-400"}`}
+        >
+          Workout A
+        </button>
+
+        <button
+          onClick={() => setType("B")}
+          className={`flex-1 p-3 text-white
+
+${type == "B" ? "bg-black" : "bg-gray-400"}`}
+        >
+          Workout B
+        </button>
+      </div>
+
+      {workouts[type].map((ex) => (
+        <div key={ex.name} className="mb-6 border p-3">
+          <div className="font-bold">{ex.name}</div>
+
+          <div className="text-sm text-gray-500">
+            Last:
+            {last[ex.name]?.map((l) => `${l.weight}×${l.reps}`).join(", ")}
+          </div>
+
+          {current[ex.name]?.map((set, i) => (
+            <div key={i} className="flex gap-2 mt-2">
+              <input
+                value={set.weight}
+                className="border p-2 w-1/2"
+                onChange={(e) =>
+                  update(
+                    ex.name,
+
+                    i,
+
+                    "weight",
+
+                    Number(e.target.value),
+                  )
+                }
+              />
+
+              <input
+                value={set.reps}
+                className="border p-2 w-1/2"
+                onChange={(e) =>
+                  update(
+                    ex.name,
+
+                    i,
+
+                    "reps",
+
+                    Number(e.target.value),
+                  )
+                }
+              />
+            </div>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      ))}
+
+      <button onClick={save} className="w-full bg-green-600 text-white p-4">
+        Save Workout
+      </button>
+    </main>
   );
 }
