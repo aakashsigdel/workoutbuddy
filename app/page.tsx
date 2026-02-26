@@ -82,8 +82,8 @@ export default function Page() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);
 
   function update(
@@ -123,17 +123,14 @@ export default function Page() {
         <button
           onClick={() => setType("A")}
           className={`flex-1 p-3 text-white
-
-${type == "A" ? "bg-black" : "bg-gray-400"}`}
+          ${type == "A" ? "bg-black" : "bg-gray-400"}`}
         >
           Workout A
         </button>
-
         <button
           onClick={() => setType("B")}
           className={`flex-1 p-3 text-white
-
-${type == "B" ? "bg-black" : "bg-gray-400"}`}
+          ${type == "B" ? "bg-black" : "bg-gray-400"}`}
         >
           Workout B
         </button>
@@ -142,50 +139,30 @@ ${type == "B" ? "bg-black" : "bg-gray-400"}`}
       {workouts[type].map((ex) => (
         <div key={ex.name} className="mb-6 border p-3">
           <div className="font-bold">{ex.name}</div>
-
           <div className="text-sm text-gray-500">
             Last:
             {last[ex.name]?.map((l) => `${l.weight}×${l.reps}`).join(", ")}
           </div>
-
           {current[ex.name]?.map((set, i) => (
             <div key={i} className="flex gap-2 mt-2">
               <input
                 value={set.weight}
                 className="border p-2 w-1/2"
                 onChange={(e) =>
-                  update(
-                    ex.name,
-
-                    i,
-
-                    "weight",
-
-                    Number(e.target.value),
-                  )
+                  update(ex.name, i, "weight", Number(e.target.value))
                 }
               />
-
               <input
                 value={set.reps}
                 className="border p-2 w-1/2"
                 onChange={(e) =>
-                  update(
-                    ex.name,
-
-                    i,
-
-                    "reps",
-
-                    Number(e.target.value),
-                  )
+                  update(ex.name, i, "reps", Number(e.target.value))
                 }
               />
             </div>
           ))}
         </div>
       ))}
-
       <button onClick={save} className="w-full bg-green-600 text-white p-4">
         Save Workout
       </button>
